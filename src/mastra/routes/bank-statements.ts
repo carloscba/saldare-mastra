@@ -1,8 +1,8 @@
 import { registerApiRoute } from '@mastra/core/server';
 import type { Mastra } from '@mastra/core/mastra';
-import { config } from '../../config.js';
-import fs from 'node:fs';
-import path from 'node:path';
+import { bankSchema } from '../../domain/model/bank.js';
+import { InvalidBankError } from '../../domain/errors.js';
+import type { ServiceContainer } from '../container.js';
 
 function isPdf(file: File): boolean {
   return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
@@ -12,130 +12,121 @@ function getWorkflow(mastra: Mastra) {
   return mastra.getWorkflow('bank-statement-parsing');
 }
 
-export const uploadBankStatementRoute = registerApiRoute('/bank-statements', {
-  method: 'POST',
-  createHandler: async ({ mastra }) => {
-    return async (c) => {
-      let formData: FormData;
-      try {
-        formData = await c.req.formData();
-      } catch {
-        return c.json(
-          { error: 'El body debe enviarse como multipart/form-data.' },
-          400,
-        );
-      }
+function createUploadedFile(file: File) {
+  return {
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    arrayBuffer: () => file.arrayBuffer(),
+  };
+}
 
-      const file = formData.get('file');
-
-      if (!(file instanceof File)) {
-        return c.json({ error: 'Se requiere un archivo en el campo "file".' }, 400);
-      }
-
-      if (!isPdf(file)) {
-        return c.json({ error: 'Solo se aceptan archivos PDF.' }, 400);
-      }
-
-      if (file.size > config.maxPdfSizeBytes) {
-        return c.json(
-          {
-            error: 'El archivo excede el tamaño máximo permitido.',
-            maxBytes: config.maxPdfSizeBytes,
-          },
-          413,
-        );
-      }
-
-      const tempDir = config.tempDir;
-      fs.mkdirSync(tempDir, { recursive: true });
-      const tempPath = path.join(tempDir, `${crypto.randomUUID()}.pdf`);
-
-      const arrayBuffer = await file.arrayBuffer();
-      fs.writeFileSync(tempPath, Buffer.from(arrayBuffer));
-
-      try {
-        const workflow = getWorkflow(mastra);
-        const run = await workflow.createRun();
-        const { runId } = await run.startAsync({
-          inputData: { filePath: tempPath },
-        });
-
-        return c.json({ runId }, 202);
-      } catch (err) {
+export function createUploadBankStatementRoute(container: ServiceContainer) {
+  return registerApiRoute('/bank-statements', {
+    method: 'POST',
+    createHandler: async ({ mastra }) => {
+      return async (c) => {
+        let formData: FormData;
         try {
-          fs.unlinkSync(tempPath);
+          formData = await c.req.formData();
         } catch {
-          // ignorar
-        }
-        const message = err instanceof Error ? err.message : 'Error iniciando el workflow';
-        return c.json({ error: message }, 500);
-      }
-    };
-  },
-});
-
-export const getRunStatusRoute = registerApiRoute('/runs/:runId/status', {
-  method: 'GET',
-  createHandler: async ({ mastra }) => {
-    return async (c) => {
-      const runId = c.req.param('runId');
-      const workflow = getWorkflow(mastra);
-
-      try {
-        const result = await workflow.getWorkflowRunById(runId);
-
-        if (!result) {
-          return c.json({ error: 'Ejecución no encontrada.' }, 404);
-        }
-
-        return c.json({
-          runId,
-          status: result.status,
-          ...(result.error ? { error: result.error } : {}),
-        });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Error consultando el estado';
-        return c.json({ error: message }, 500);
-      }
-    };
-  },
-});
-
-export const getRunResultRoute = registerApiRoute('/runs/:runId/result', {
-  method: 'GET',
-  createHandler: async ({ mastra }) => {
-    return async (c) => {
-      const runId = c.req.param('runId');
-      const workflow = getWorkflow(mastra);
-
-      try {
-        const result = await workflow.getWorkflowRunById(runId);
-
-        if (!result) {
-          return c.json({ error: 'Ejecución no encontrada.' }, 404);
-        }
-
-        if (result.status !== 'success') {
           return c.json(
-            {
-              error: 'El resultado aún no está disponible o la ejecución falló.',
-              status: result.status,
-            },
-            409,
+            { error: 'El body debe enviarse como multipart/form-data.' },
+            400,
           );
         }
 
-        const json = (result.result as { json?: unknown })?.json;
+        const file = formData.get('file');
 
-        if (json === undefined) {
-          return c.json({ error: 'No se encontró el JSON de LlamaParse en el resultado.' }, 500);
+        if (!(file instanceof File)) {
+          return c.json({ error: 'Se requiere un archivo en el campo "file".' }, 400);
         }
 
-        return c.json({ runId, json });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Error consultando el resultado';
-        return c.json({ error: message }, 500);
-      }
-    };
-  },
-});
+        const bank = bankSchema.safeParse(formData.get('bank'));
+        if (!bank.success) {
+          return c.json(
+            { error: 'Se requiere un campo "bank" con un banco soportado.' },
+            400,
+          );
+        }
+
+        if (!isPdf(file)) {
+          return c.json({ error: 'Solo se aceptan archivos PDF.' }, 400);
+        }
+
+        try {
+          const tempPath = await container.saveStatement.execute({
+            file: createUploadedFile(file),
+          });
+
+          const workflow = getWorkflow(mastra);
+          const run = await workflow.createRun();
+          const { runId } = await run.startAsync({
+            inputData: { tempPath, bank: bank.data },
+          });
+
+          return c.json({ runId }, 202);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'Error iniciando el workflow';
+          return c.json({ error: message }, 500);
+        }
+      };
+    },
+  });
+}
+
+export function createGetRunStatusRoute(container: ServiceContainer) {
+  return registerApiRoute('/runs/:runId/status', {
+    method: 'GET',
+    createHandler: async () => {
+      return async (c) => {
+        const runId = c.req.param('runId');
+
+        try {
+          const run = await container.getRunStatus.execute(runId);
+
+          return c.json({
+            runId,
+            status: run.status,
+            ...(run.error ? { error: run.error } : {}),
+          });
+        } catch (err) {
+          if (err instanceof InvalidBankError) {
+            return c.json({ error: err.message }, 400);
+          }
+          const message = err instanceof Error ? err.message : 'Error consultando el estado';
+          return c.json({ error: message }, 500);
+        }
+      };
+    },
+  });
+}
+
+export function createGetRunResultRoute(container: ServiceContainer) {
+  return registerApiRoute('/runs/:runId/result', {
+    method: 'GET',
+    createHandler: async () => {
+      return async (c) => {
+        const runId = c.req.param('runId');
+
+        try {
+          const result = await container.getRunResult.execute(runId);
+
+          return c.json({
+            runId,
+            movements: result.movements,
+          });
+        } catch (err) {
+          const message = err instanceof Error ? err.message : 'Error consultando el resultado';
+          if (message.includes('no encontrada') || message.includes('no encontrados')) {
+            return c.json({ error: message }, 404);
+          }
+          if (message.includes('aún no está disponible') || message.includes('falló')) {
+            return c.json({ error: message, status: (err as any).status ?? 'unknown' }, 409);
+          }
+          return c.json({ error: message }, 500);
+        }
+      };
+    },
+  });
+}

@@ -1,75 +1,150 @@
 import { createWorkflow, createStep } from '@mastra/core/workflows';
 import { z } from 'zod';
-import fs from 'node:fs';
-import path from 'node:path';
+import { bankSchema } from '../../domain/model/bank.js';
+import { movementsResultSchema } from '../../domain/model/movement.js';
+import type { ServiceContainer } from '../container.js';
 
 const inputSchema = z.object({
-  filePath: z.string().describe('Ruta local temporal del PDF.'),
+  tempPath: z.string().describe('Ruta local temporal del PDF.'),
+  bank: bankSchema.describe('Banco al que pertenece el extracto.'),
 });
 
-const uploadStep = createStep({
-  id: 'upload',
-  inputSchema,
-  outputSchema: z.object({
-    fileId: z.string(),
-    filePath: z.string(),
-  }),
-  execute: async ({ inputData, mastra }) => {
-    const tool = mastra.getTool('llamaCloudUpload');
-    const result = await tool.execute!({ filePath: inputData.filePath }, { mastra });
-    return {
-      fileId: result.fileId,
-      filePath: inputData.filePath,
-    };
-  },
-});
+export function createBankStatementWorkflow(
+  container: ServiceContainer,
+  workflowOptions?: { shouldPersistSnapshot?: () => boolean },
+) {
+  const uploadStep = createStep({
+    id: 'upload',
+    inputSchema: z.object({
+      tempPath: z.string(),
+      bank: bankSchema,
+    }),
+    outputSchema: z.object({
+      fileId: z.string(),
+      tempPath: z.string(),
+      bank: bankSchema,
+    }),
+    execute: async ({ inputData }) => {
+      const fileId = await container.uploadStatement.execute(inputData.tempPath);
+      return {
+        fileId,
+        tempPath: inputData.tempPath,
+        bank: inputData.bank,
+      };
+    },
+  });
 
-const cleanupStep = createStep({
-  id: 'cleanup',
-  inputSchema: z.object({
-    fileId: z.string(),
-    filePath: z.string(),
-  }),
-  outputSchema: z.object({
-    fileId: z.string(),
-  }),
-  execute: async ({ inputData }) => {
-    try {
-      fs.unlinkSync(inputData.filePath);
-    } catch (err) {
-      // Ignorar errores de limpieza; no deben fallar el workflow
-    }
-    return { fileId: inputData.fileId };
-  },
-});
+  const cleanupStep = createStep({
+    id: 'cleanup',
+    inputSchema: z.object({
+      fileId: z.string(),
+      tempPath: z.string(),
+      bank: bankSchema,
+    }),
+    outputSchema: z.object({
+      fileId: z.string(),
+      bank: bankSchema,
+    }),
+    execute: async ({ inputData }) => {
+      await container.removeTempFile.execute(inputData.tempPath);
+      return { fileId: inputData.fileId, bank: inputData.bank };
+    },
+  });
 
-const parseStep = createStep({
-  id: 'parse',
-  inputSchema: z.object({
-    fileId: z.string(),
-  }),
-  outputSchema: z.object({
-    json: z.unknown(),
-  }),
-  execute: async ({ inputData, mastra }) => {
-    const tool = mastra.getTool('llamaCloudParseJson');
-    const result = await tool.execute!({ fileId: inputData.fileId }, { mastra });
-    return {
-      json: result.json,
-    };
-  },
-});
+  const parseStep = createStep({
+    id: 'parse',
+    inputSchema: z.object({
+      fileId: z.string(),
+      bank: bankSchema,
+    }),
+    outputSchema: z.object({
+      markdown: z.string(),
+      bank: bankSchema,
+    }),
+    execute: async ({ inputData }) => {
+      const result = await container.parseStatement.execute(inputData.fileId);
+      return {
+        markdown: result.markdown,
+        bank: inputData.bank,
+      };
+    },
+  });
 
-export const bankStatementWorkflow = createWorkflow({
-  id: 'bank-statement-parsing',
-  inputSchema,
-  outputSchema: z.object({
-    json: z.unknown().describe('Resultado JSON nativo de LlamaParse.'),
-  }),
-})
-  .then(uploadStep)
-  .then(cleanupStep)
-  .map(async ({ inputData }) => ({ fileId: inputData.fileId }))
-  .then(parseStep)
-  .map(async ({ inputData }) => ({ json: inputData.json }))
-  .commit();
+  const macroStep = createStep({
+    id: 'macro-agent',
+    inputSchema: z.object({ markdown: z.string(), bank: bankSchema }),
+    outputSchema: movementsResultSchema,
+    execute: async ({ inputData }) => {
+      return container.extractMovements.execute(inputData.markdown, 'Macro');
+    },
+  });
+
+  const galiciaStep = createStep({
+    id: 'galicia-agent',
+    inputSchema: z.object({ markdown: z.string(), bank: bankSchema }),
+    outputSchema: movementsResultSchema,
+    execute: async ({ inputData }) => {
+      return container.extractMovements.execute(inputData.markdown, 'Galicia');
+    },
+  });
+
+  const santanderStep = createStep({
+    id: 'santander-agent',
+    inputSchema: z.object({ markdown: z.string(), bank: bankSchema }),
+    outputSchema: movementsResultSchema,
+    execute: async ({ inputData }) => {
+      return container.extractMovements.execute(inputData.markdown, 'Santander');
+    },
+  });
+
+  const francesStep = createStep({
+    id: 'frances-agent',
+    inputSchema: z.object({ markdown: z.string(), bank: bankSchema }),
+    outputSchema: movementsResultSchema,
+    execute: async ({ inputData }) => {
+      return container.extractMovements.execute(inputData.markdown, 'Frances');
+    },
+  });
+
+  const combineMovementsStep = createStep({
+    id: 'combine-movements',
+    inputSchema: z.object({
+      'macro-agent': movementsResultSchema.optional(),
+      'galicia-agent': movementsResultSchema.optional(),
+      'santander-agent': movementsResultSchema.optional(),
+      'frances-agent': movementsResultSchema.optional(),
+    }),
+    outputSchema: movementsResultSchema,
+    execute: async ({ inputData }) => {
+      const result =
+        inputData['macro-agent'] ??
+        inputData['galicia-agent'] ??
+        inputData['santander-agent'] ??
+        inputData['frances-agent'];
+
+      if (!result) {
+        throw new Error('No branch produced a result');
+      }
+
+      return result;
+    },
+  });
+
+  return createWorkflow({
+    id: 'bank-statement-parsing',
+    inputSchema,
+    outputSchema: movementsResultSchema,
+    options: workflowOptions,
+  })
+    .then(uploadStep)
+    .then(cleanupStep)
+    .then(parseStep)
+    .branch([
+      [async ({ inputData }) => inputData.bank === 'Macro', macroStep],
+      [async ({ inputData }) => inputData.bank === 'Galicia', galiciaStep],
+      [async ({ inputData }) => inputData.bank === 'Santander', santanderStep],
+      [async ({ inputData }) => inputData.bank === 'Frances', francesStep],
+    ])
+    .then(combineMovementsStep)
+    .commit();
+}

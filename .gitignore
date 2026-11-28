@@ -6,3 +6,4 @@ mastra.db
 *.db-journal
 .DS_Store
 .mastra
+docs/

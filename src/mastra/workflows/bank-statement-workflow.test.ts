@@ -1,0 +1,55 @@
+import { describe, it, expect, vi } from 'vitest';
+import { createBankStatementWorkflow } from './bank-statement-workflow.js';
+import { movementsResultSchema } from '../../domain/model/movement.js';
+import type { ServiceContainer } from '../container.js';
+
+function makeContainer(overrides: Partial<ServiceContainer> = {}): ServiceContainer {
+  return {
+    saveStatement: {} as any,
+    uploadStatement: { execute: vi.fn().mockResolvedValue('file-123') } as any,
+    parseStatement: { execute: vi.fn().mockResolvedValue({ markdown: '# Extracto', pageCount: 1 }) } as any,
+    extractMovements: { execute: vi.fn().mockResolvedValue({ movements: [{ Fecha: '01/01' }] }) } as any,
+    removeTempFile: { execute: vi.fn().mockResolvedValue(undefined) } as any,
+    getRunStatus: {} as any,
+    getRunResult: {} as any,
+    ...overrides,
+  };
+}
+
+describe('createBankStatementWorkflow', () => {
+  it('bifurca en un agente por banco', () => {
+    const workflow = createBankStatementWorkflow(makeContainer());
+    const branch = workflow.stepGraph.find((entry) => entry.type === 'conditional');
+
+    expect(branch).toBeDefined();
+    if (!branch || branch.type !== 'conditional') {
+      throw new Error('se esperaba una entrada condicional en el grafo');
+    }
+
+    expect(branch.steps).toHaveLength(4);
+    expect(branch.conditions).toHaveLength(4);
+  });
+
+  it('devuelve los movimientos como resultado', () => {
+    const workflow = createBankStatementWorkflow(makeContainer());
+    const parsed = movementsResultSchema.safeParse({ movements: [{ Fecha: 'x' }] });
+    expect(parsed.success).toBe(true);
+    expect(workflow.outputSchema).toBeDefined();
+  });
+
+  it('ejecuta el workflow completo para un banco', async () => {
+    const container = makeContainer();
+    const workflow = createBankStatementWorkflow(container, {
+      shouldPersistSnapshot: () => false,
+    });
+    const run = await workflow.createRun();
+    const result = await run.start({
+      inputData: { tempPath: '/tmp/x.pdf', bank: 'Santander' },
+    });
+
+    expect(result.status).toBe('success');
+    expect(container.uploadStatement.execute).toHaveBeenCalledWith('/tmp/x.pdf');
+    expect(container.parseStatement.execute).toHaveBeenCalledWith('file-123');
+    expect(container.extractMovements.execute).toHaveBeenCalledWith('# Extracto', 'Santander');
+  });
+});

@@ -23,11 +23,28 @@ Respuesta (`202 Accepted`):
 curl http://localhost:4111/runs/<run-id>/status
 ```
 
-### Obtener resultado JSON
+### Obtener resultado markdown
 
 ```bash
 curl http://localhost:4111/runs/<run-id>/result
 ```
+
+Respuesta (`200 OK`):
+
+```json
+{ "runId": "<run-id>", "movements": [{ "Fecha": "01/01/2025", "Descripción": "..." }] }
+```
+
+## Estructura
+
+El proyecto sigue una arquitectura hexagonal:
+
+- `src/domain/` — entidades y value objects.
+- `src/application/` — puertos y casos de uso.
+- `src/infrastructure/` — adapters concretos (LlamaCloud, sistema de archivos, agentes).
+- `src/mastra/` — interfaces de Mastra (routes, workflow, agents) y `index.ts` como composition root.
+
+Ver `AGENTS.md` para las convenciones de codificación.
 
 ## Configuración
 
