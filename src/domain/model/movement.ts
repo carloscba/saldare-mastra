@@ -16,3 +16,13 @@ export const movementsResultSchema = z.object({
   movements: z.array(movementSchema),
 });
 export type MovementsResult = z.infer<typeof movementsResultSchema>;
+
+export const movementWithVectorSchema = movementSchema.extend({
+  descripcion_vector: z.array(z.number()),
+});
+export type MovementWithVector = z.infer<typeof movementWithVectorSchema>;
+
+export const movementsResultWithVectorsSchema = z.object({
+  movements: z.array(movementWithVectorSchema),
+});
+export type MovementsResultWithVectors = z.infer<typeof movementsResultWithVectorsSchema>;

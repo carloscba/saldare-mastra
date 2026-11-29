@@ -1,7 +1,11 @@
 import { createWorkflow, createStep } from '@mastra/core/workflows';
 import { z } from 'zod';
 import { bankSchema } from '../../domain/model/bank.js';
-import { movementsResultSchema } from '../../domain/model/movement.js';
+import {
+  movementSchema,
+  movementsResultSchema,
+  movementsResultWithVectorsSchema,
+} from '../../domain/model/movement.js';
 import type { ServiceContainer } from '../container.js';
 
 const inputSchema = z.object({
@@ -130,10 +134,22 @@ export function createBankStatementWorkflow(
     },
   });
 
+  const embedDescriptionsStep = createStep({
+    id: 'embed-descriptions',
+    inputSchema: z.object({
+      movements: z.array(movementSchema),
+    }),
+    outputSchema: movementsResultWithVectorsSchema,
+    execute: async ({ inputData }) => {
+      const movements = await container.embedDescriptions.execute(inputData.movements);
+      return { movements };
+    },
+  });
+
   return createWorkflow({
     id: 'bank-statement-parsing',
     inputSchema,
-    outputSchema: movementsResultSchema,
+    outputSchema: movementsResultWithVectorsSchema,
     options: workflowOptions,
   })
     .then(uploadStep)
@@ -146,5 +162,6 @@ export function createBankStatementWorkflow(
       [async ({ inputData }) => inputData.bank === 'Frances', francesStep],
     ])
     .then(combineMovementsStep)
+    .then(embedDescriptionsStep)
     .commit();
 }

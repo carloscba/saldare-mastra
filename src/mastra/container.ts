@@ -2,6 +2,7 @@ import type { SaveStatementUseCase } from '../application/use-cases/save-stateme
 import type { UploadStatementUseCase } from '../application/use-cases/upload-statement.use-case.js';
 import type { ParseStatementUseCase } from '../application/use-cases/parse-statement.use-case.js';
 import type { ExtractMovementsUseCase } from '../application/use-cases/extract-movements.use-case.js';
+import type { EmbedDescriptionsUseCase } from '../application/use-cases/embed-descriptions.use-case.js';
 import type { RemoveTempFileUseCase } from '../application/use-cases/remove-temp-file.use-case.js';
 import type { GetRunStatusUseCase } from '../application/use-cases/get-run-status.use-case.js';
 import type { GetRunResultUseCase } from '../application/use-cases/get-run-result.use-case.js';
@@ -11,6 +12,7 @@ export interface ServiceContainer {
   uploadStatement: UploadStatementUseCase;
   parseStatement: ParseStatementUseCase;
   extractMovements: ExtractMovementsUseCase;
+  embedDescriptions: EmbedDescriptionsUseCase;
   removeTempFile: RemoveTempFileUseCase;
   getRunStatus: GetRunStatusUseCase;
   getRunResult: GetRunResultUseCase;

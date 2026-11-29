@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { movementsResultSchema, movementSchema } from './movement.js';
+import {
+  movementsResultSchema,
+  movementsResultWithVectorsSchema,
+  movementSchema,
+  movementWithVectorSchema,
+} from './movement.js';
 
 const movimientoNormalizado = {
   cuenta: '1234-567890/1',
@@ -58,6 +63,40 @@ describe('movementsResultSchema', () => {
 
   it('acepta una lista vacía', () => {
     const result = movementsResultSchema.parse({ movements: [] });
+    expect(result.movements).toHaveLength(0);
+  });
+});
+
+describe('movementWithVectorSchema', () => {
+  it('acepta un movimiento con descripcion_vector numérico', () => {
+    const parsed = movementWithVectorSchema.parse({
+      ...movimientoNormalizado,
+      descripcion_vector: [0.1, -0.2, 0.3],
+    });
+    expect(parsed.descripcion_vector).toEqual([0.1, -0.2, 0.3]);
+  });
+
+  it('rechaza un descripcion_vector no numérico', () => {
+    expect(() =>
+      movementWithVectorSchema.parse({ ...movimientoNormalizado, descripcion_vector: ['a', 'b'] }),
+    ).toThrow();
+  });
+
+  it('rechaza un movimiento sin descripcion_vector', () => {
+    expect(() => movementWithVectorSchema.parse(movimientoNormalizado)).toThrow();
+  });
+});
+
+describe('movementsResultWithVectorsSchema', () => {
+  it('acepta una lista de movimientos enriquecidos', () => {
+    const result = movementsResultWithVectorsSchema.parse({
+      movements: [{ ...movimientoNormalizado, descripcion_vector: [0.1, 0.2] }],
+    });
+    expect(result.movements).toHaveLength(1);
+  });
+
+  it('acepta una lista vacía', () => {
+    const result = movementsResultWithVectorsSchema.parse({ movements: [] });
     expect(result.movements).toHaveLength(0);
   });
 });

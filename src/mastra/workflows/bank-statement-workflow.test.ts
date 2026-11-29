@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createBankStatementWorkflow } from './bank-statement-workflow.js';
-import { movementsResultSchema } from '../../domain/model/movement.js';
+import { movementsResultWithVectorsSchema } from '../../domain/model/movement.js';
 import type { ServiceContainer } from '../container.js';
 
 const movimientoNormalizado = {
@@ -14,12 +14,18 @@ const movimientoNormalizado = {
   categoria: '',
 };
 
+const movimientoConVector = {
+  ...movimientoNormalizado,
+  descripcion_vector: [0.1, -0.2, 0.3],
+};
+
 function makeContainer(overrides: Partial<ServiceContainer> = {}): ServiceContainer {
   return {
     saveStatement: {} as any,
     uploadStatement: { execute: vi.fn().mockResolvedValue('file-123') } as any,
     parseStatement: { execute: vi.fn().mockResolvedValue({ markdown: '# Extracto', pageCount: 1 }) } as any,
     extractMovements: { execute: vi.fn().mockResolvedValue({ movements: [movimientoNormalizado] }) } as any,
+    embedDescriptions: { execute: vi.fn().mockResolvedValue([movimientoConVector]) } as any,
     removeTempFile: { execute: vi.fn().mockResolvedValue(undefined) } as any,
     getRunStatus: {} as any,
     getRunResult: {} as any,
@@ -41,9 +47,9 @@ describe('createBankStatementWorkflow', () => {
     expect(branch.conditions).toHaveLength(4);
   });
 
-  it('devuelve los movimientos como resultado', () => {
+  it('devuelve los movimientos enriquecidos como resultado', () => {
     const workflow = createBankStatementWorkflow(makeContainer());
-    const parsed = movementsResultSchema.safeParse({ movements: [movimientoNormalizado] });
+    const parsed = movementsResultWithVectorsSchema.safeParse({ movements: [movimientoConVector] });
     expect(parsed.success).toBe(true);
     expect(workflow.outputSchema).toBeDefined();
   });
@@ -62,5 +68,6 @@ describe('createBankStatementWorkflow', () => {
     expect(container.uploadStatement.execute).toHaveBeenCalledWith('/tmp/x.pdf');
     expect(container.parseStatement.execute).toHaveBeenCalledWith('file-123');
     expect(container.extractMovements.execute).toHaveBeenCalledWith('# Extracto', 'Santander');
+    expect(container.embedDescriptions.execute).toHaveBeenCalledWith([movimientoNormalizado]);
   });
 });
