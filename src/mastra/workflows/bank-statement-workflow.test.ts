@@ -3,12 +3,23 @@ import { createBankStatementWorkflow } from './bank-statement-workflow.js';
 import { movementsResultSchema } from '../../domain/model/movement.js';
 import type { ServiceContainer } from '../container.js';
 
+const movimientoNormalizado = {
+  cuenta: '1234-567890/1',
+  fecha: '2025-01-15',
+  descripcion: 'Compra supermercado',
+  referencia: '',
+  debito: 1250.5,
+  credito: 0,
+  saldo: 9875.25,
+  categoria: '',
+};
+
 function makeContainer(overrides: Partial<ServiceContainer> = {}): ServiceContainer {
   return {
     saveStatement: {} as any,
     uploadStatement: { execute: vi.fn().mockResolvedValue('file-123') } as any,
     parseStatement: { execute: vi.fn().mockResolvedValue({ markdown: '# Extracto', pageCount: 1 }) } as any,
-    extractMovements: { execute: vi.fn().mockResolvedValue({ movements: [{ Fecha: '01/01' }] }) } as any,
+    extractMovements: { execute: vi.fn().mockResolvedValue({ movements: [movimientoNormalizado] }) } as any,
     removeTempFile: { execute: vi.fn().mockResolvedValue(undefined) } as any,
     getRunStatus: {} as any,
     getRunResult: {} as any,
@@ -32,7 +43,7 @@ describe('createBankStatementWorkflow', () => {
 
   it('devuelve los movimientos como resultado', () => {
     const workflow = createBankStatementWorkflow(makeContainer());
-    const parsed = movementsResultSchema.safeParse({ movements: [{ Fecha: 'x' }] });
+    const parsed = movementsResultSchema.safeParse({ movements: [movimientoNormalizado] });
     expect(parsed.success).toBe(true);
     expect(workflow.outputSchema).toBeDefined();
   });

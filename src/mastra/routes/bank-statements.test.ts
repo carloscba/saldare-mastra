@@ -88,7 +88,18 @@ describe('createUploadBankStatementRoute', () => {
 
 describe('createGetRunResultRoute', () => {
   it('devuelve los movimientos de una ejecución exitosa', async () => {
-    const movements = [{ Fecha: '01/01/2025', Descripción: 'Movimiento de prueba' }];
+    const movements = [
+      {
+        cuenta: '1234-567890/1',
+        fecha: '2025-01-15',
+        descripcion: 'Compra supermercado',
+        referencia: '',
+        debito: 1250.5,
+        credito: 0,
+        saldo: 9875.25,
+        categoria: '',
+      },
+    ];
     const container = makeContainer({
       getRunResult: { execute: vi.fn().mockResolvedValue({ movements }) } as any,
     });

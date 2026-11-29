@@ -5,7 +5,18 @@ import type { WorkflowRunQueryPort } from '../ports/workflow-run.port.js';
 
 describe('GetRunResultUseCase', () => {
   it('devuelve los movimientos de una ejecución exitosa', async () => {
-    const movements = [{ Fecha: '01/01/2025', Descripción: 'Prueba' }];
+    const movements = [
+      {
+        cuenta: '1234-567890/1',
+        fecha: '2025-01-15',
+        descripcion: 'Compra supermercado',
+        referencia: '',
+        debito: 1250.5,
+        credito: 0,
+        saldo: 9875.25,
+        categoria: '',
+      },
+    ];
     const query: WorkflowRunQueryPort = {
       getRunById: vi.fn().mockResolvedValue({ runId: 'r1', status: 'success', result: { movements } }),
     };

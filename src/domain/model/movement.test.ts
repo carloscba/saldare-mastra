@@ -1,24 +1,58 @@
 import { describe, it, expect } from 'vitest';
 import { movementsResultSchema, movementSchema } from './movement.js';
 
+const movimientoNormalizado = {
+  cuenta: '1234-567890/1',
+  fecha: '2025-01-15',
+  descripcion: 'Compra supermercado',
+  referencia: 'REF-001',
+  debito: 1250.5,
+  credito: 0,
+  saldo: 9875.25,
+  categoria: '',
+};
+
 describe('movementSchema', () => {
-  it('acepta un movimiento con claves y valores de texto', () => {
-    expect(movementSchema.parse({ Fecha: '01/01/2025', Descripción: 'Prueba' })).toEqual({
-      Fecha: '01/01/2025',
-      Descripción: 'Prueba',
-    });
+  it('acepta un movimiento con las columnas normalizadas', () => {
+    expect(movementSchema.parse(movimientoNormalizado)).toEqual(movimientoNormalizado);
   });
 
-  it('rechaza valores no textuales', () => {
-    expect(() => movementSchema.parse({ Fecha: 123 })).toThrow();
+  it('representa debito, credito y saldo como números', () => {
+    const parsed = movementSchema.parse(movimientoNormalizado);
+    expect(typeof parsed.debito).toBe('number');
+    expect(typeof parsed.credito).toBe('number');
+    expect(typeof parsed.saldo).toBe('number');
+  });
+
+  it('acepta fecha en formato YYYY-MM-DD', () => {
+    expect(movementSchema.parse({ ...movimientoNormalizado, fecha: '2025-01-15' }).fecha).toBe(
+      '2025-01-15',
+    );
+  });
+
+  it('rechaza una fecha inválida', () => {
+    expect(() => movementSchema.parse({ ...movimientoNormalizado, fecha: '15/01/2025' })).toThrow();
+  });
+
+  it('completa referencia vacía cuando falta', () => {
+    const parsed = movementSchema.parse({ ...movimientoNormalizado, referencia: undefined });
+    expect(parsed.referencia).toBe('');
+  });
+
+  it('completa categoria vacía', () => {
+    const parsed = movementSchema.parse({ ...movimientoNormalizado, categoria: undefined });
+    expect(parsed.categoria).toBe('');
+  });
+
+  it('descarta claves extra al parsear', () => {
+    const parsed = movementSchema.parse({ ...movimientoNormalizado, Sucursal: 'Centro' });
+    expect(parsed).not.toHaveProperty('Sucursal');
   });
 });
 
 describe('movementsResultSchema', () => {
-  it('acepta una lista de movimientos', () => {
-    const result = movementsResultSchema.parse({
-      movements: [{ Fecha: '01/01/2025', Descripción: 'Prueba' }],
-    });
+  it('acepta una lista de movimientos normalizados', () => {
+    const result = movementsResultSchema.parse({ movements: [movimientoNormalizado] });
     expect(result.movements).toHaveLength(1);
   });
 
