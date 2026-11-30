@@ -32,6 +32,7 @@ function makeContainer(overrides: Partial<ServiceContainer> = {}): ServiceContai
       ]),
     } as any,
     removeTempFile: { execute: vi.fn().mockResolvedValue(undefined) } as any,
+    exportMovementsToCsv: { execute: vi.fn().mockResolvedValue('/out/extracto.csv') } as any,
     getRunStatus: {} as any,
     getRunResult: {} as any,
     ...overrides,
@@ -66,7 +67,7 @@ describe('createBankStatementWorkflow', () => {
     });
     const run = await workflow.createRun();
     const result = await run.start({
-      inputData: { tempPath: '/tmp/x.pdf', bank: 'Santander' },
+      inputData: { tempPath: '/tmp/x.pdf', bank: 'Santander', sourceFileName: 'extracto.pdf' },
     });
 
     expect(result.status).toBe('success');
@@ -75,11 +76,32 @@ describe('createBankStatementWorkflow', () => {
     expect(container.extractMovements.execute).toHaveBeenCalledWith('# Extracto', 'Santander');
     expect(container.embedDescriptions.execute).toHaveBeenCalledWith([movimientoNormalizado]);
     expect(container.categorizeMovements.execute).toHaveBeenCalledWith([movimientoConVector]);
+    expect(container.exportMovementsToCsv.execute).toHaveBeenCalledWith({
+      movements: [{ ...movimientoNormalizado, categoria: 'Pagos a proveedores' }],
+      pdfFileName: 'extracto.pdf',
+    });
 
     // La salida final conserva la categoría pero no expone el vector de descripción.
     const resultMovements = (result as { result: { movements: unknown[] } }).result.movements;
     expect(resultMovements).toEqual([
       { ...movimientoNormalizado, categoria: 'Pagos a proveedores' },
     ]);
+  });
+
+  it('deriva el nombre del CSV del tempPath cuando sourceFileName está vacío', async () => {
+    const container = makeContainer();
+    const workflow = createBankStatementWorkflow(container, {
+      shouldPersistSnapshot: () => false,
+    });
+    const run = await workflow.createRun();
+    const result = await run.start({
+      inputData: { tempPath: '/tmp/docs/resumen_2.pdf', bank: 'Macro', sourceFileName: '' },
+    });
+
+    expect(result.status).toBe('success');
+    expect(container.exportMovementsToCsv.execute).toHaveBeenCalledWith({
+      movements: [{ ...movimientoNormalizado, categoria: 'Pagos a proveedores' }],
+      pdfFileName: 'resumen_2.pdf',
+    });
   });
 });

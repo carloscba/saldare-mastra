@@ -13,6 +13,7 @@ describe('configSchema', () => {
     expect(cfg.tempDir).toBe('/tmp/saldare-mastra');
     expect(cfg.categoriasPath).toBe('categorias/categorias.json');
     expect(cfg.categorizationMinSimilarity).toBe(0.7);
+    expect(cfg.csvOutputDir).toBe('public');
   });
 
   it('permite sobreescribir el límite del PDF', () => {

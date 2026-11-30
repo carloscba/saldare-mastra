@@ -5,6 +5,7 @@ import type { ExtractMovementsUseCase } from '../application/use-cases/extract-m
 import type { EmbedDescriptionsUseCase } from '../application/use-cases/embed-descriptions.use-case.js';
 import type { CategorizeMovementsUseCase } from '../application/use-cases/categorize-movements.use-case.js';
 import type { RemoveTempFileUseCase } from '../application/use-cases/remove-temp-file.use-case.js';
+import type { ExportMovementsToCsvUseCase } from '../application/use-cases/export-movements-to-csv.use-case.js';
 import type { GetRunStatusUseCase } from '../application/use-cases/get-run-status.use-case.js';
 import type { GetRunResultUseCase } from '../application/use-cases/get-run-result.use-case.js';
 
@@ -16,6 +17,7 @@ export interface ServiceContainer {
   embedDescriptions: EmbedDescriptionsUseCase;
   categorizeMovements: CategorizeMovementsUseCase;
   removeTempFile: RemoveTempFileUseCase;
+  exportMovementsToCsv: ExportMovementsToCsvUseCase;
   getRunStatus: GetRunStatusUseCase;
   getRunResult: GetRunResultUseCase;
 }

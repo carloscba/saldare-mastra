@@ -39,11 +39,13 @@ const BANK_SPECIFIC_INSTRUCTIONS: Record<Bank, string> = {
   ].join(' '),
 
   Frances: [
-    'Banco Francés (BBVA). Las columnas suelen ser: Fecha, Concepto, Referencia, Débitos, Créditos y Saldo.',
+    'Banco Frances. Las columnas suelen ser: FECHA, ORIGEN, CONCEPTO, DÉBITO, CRÉDITO y SALDO.',
+    'Mapea las columnas a las claves: fecha, descripcion (CONCEPTO), referencia (ORIGEN), debito, credito y saldo.',
     'Los importes usan coma decimal y punto de miles (ej. 1.234,56).',
-    'Las fechas aparecen como DD/MM/YYYY.',
+    'Las fechas aparecen como DD/MM.',
     'Convierte cada fecha a YYYY-MM-DD y cada importe a número (1234.56).',
   ].join(' '),
+
 };
 
 export const BANK_PROMPTS: Record<Bank, string> = {

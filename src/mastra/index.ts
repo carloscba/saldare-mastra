@@ -3,6 +3,7 @@ import { LibSQLStore } from '@mastra/libsql';
 import { config } from '../config.js';
 import { SUPPORTED_BANKS } from '../domain/model/bank.js';
 import { LocalFileStorageAdapter } from '../infrastructure/file-storage/local-file-storage.adapter.js';
+import { LocalCsvExporterAdapter } from '../infrastructure/file-storage/local-csv-exporter.adapter.js';
 import { LlamaCloudStatementUploaderAdapter } from '../infrastructure/pdf/llama-cloud-uploader.adapter.js';
 import { LlamaCloudPdfParserAdapter } from '../infrastructure/pdf/llama-cloud-parser.adapter.js';
 import { MastraAgentMovementExtractorAdapter } from '../infrastructure/movement-extraction/mastra-agent-extractor.adapter.js';
@@ -17,6 +18,7 @@ import { ExtractMovementsUseCase } from '../application/use-cases/extract-moveme
 import { EmbedDescriptionsUseCase } from '../application/use-cases/embed-descriptions.use-case.js';
 import { CategorizeMovementsUseCase } from '../application/use-cases/categorize-movements.use-case.js';
 import { RemoveTempFileUseCase } from '../application/use-cases/remove-temp-file.use-case.js';
+import { ExportMovementsToCsvUseCase } from '../application/use-cases/export-movements-to-csv.use-case.js';
 import { GetRunStatusUseCase } from '../application/use-cases/get-run-status.use-case.js';
 import { GetRunResultUseCase } from '../application/use-cases/get-run-result.use-case.js';
 import { createBankAgent } from './agents/bank-agents.js';
@@ -29,6 +31,7 @@ import {
 import type { ServiceContainer } from './container.js';
 
 const fileStorage = new LocalFileStorageAdapter({ baseDir: config.tempDir });
+const csvExporter = new LocalCsvExporterAdapter();
 const statementUploader = new LlamaCloudStatementUploaderAdapter({
   apiKey: config.llamaCloudApiKey,
 });
@@ -69,6 +72,7 @@ const container: ServiceContainer = {
   embedDescriptions: new EmbedDescriptionsUseCase(descriptionEmbedding),
   categorizeMovements: new CategorizeMovementsUseCase(movementCategorization),
   removeTempFile: new RemoveTempFileUseCase(fileStorage),
+  exportMovementsToCsv: new ExportMovementsToCsvUseCase(csvExporter, config.csvOutputDir),
   getRunStatus: new GetRunStatusUseCase(workflowRunQuery),
   getRunResult: new GetRunResultUseCase(workflowRunQuery),
 };

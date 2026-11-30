@@ -12,6 +12,7 @@ export const configSchema = z.object({
   maxPdfSizeBytes: z.coerce.number().int().positive().default(5 * 1024 * 1024),
   maxBodySizeBytes: z.coerce.number().int().positive().default(6 * 1024 * 1024),
   tempDir: z.string().default('/tmp/saldare-mastra'),
+  csvOutputDir: z.string().min(1).default('public'),
 });
 
 export type Config = z.infer<typeof configSchema>;
@@ -29,6 +30,7 @@ function loadConfig() {
     maxPdfSizeBytes: process.env.MAX_PDF_SIZE_BYTES,
     maxBodySizeBytes: process.env.MAX_BODY_SIZE_BYTES,
     tempDir: process.env.TEMP_DIR,
+    csvOutputDir: process.env.CSV_OUTPUT_DIR,
   });
 }
 
@@ -45,5 +47,6 @@ export const config = process.env.NODE_ENV === 'test' && !process.env.LLAMA_CLOU
       maxPdfSizeBytes: process.env.MAX_PDF_SIZE_BYTES,
       maxBodySizeBytes: process.env.MAX_BODY_SIZE_BYTES,
       tempDir: process.env.TEMP_DIR,
+      csvOutputDir: process.env.CSV_OUTPUT_DIR,
     })
   : loadConfig();

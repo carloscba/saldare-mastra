@@ -62,7 +62,7 @@ export function createUploadBankStatementRoute(container: ServiceContainer) {
           const workflow = getWorkflow(mastra);
           const run = await workflow.createRun();
           const { runId } = await run.startAsync({
-            inputData: { tempPath, bank: bank.data },
+            inputData: { tempPath, bank: bank.data, sourceFileName: file.name },
           });
 
           return c.json({ runId }, 202);

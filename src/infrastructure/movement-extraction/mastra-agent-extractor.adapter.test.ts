@@ -27,4 +27,32 @@ describe('MastraAgentMovementExtractorAdapter', () => {
     expect(result.movements).toHaveLength(1);
     expect(result.movements[0]).toEqual(movimientoNormalizado);
   });
+
+  it('reintenta cuando el modelo devuelve una lista vacía de movimientos', async () => {
+    const agent = {
+      generate: vi
+        .fn()
+        .mockResolvedValueOnce({ object: { movements: [] } })
+        .mockResolvedValueOnce({ object: { movements: [movimientoNormalizado] } }),
+    };
+
+    const adapter = new MastraAgentMovementExtractorAdapter(agent as any);
+    const result = await adapter.extract('# Extracto', 'Macro');
+
+    expect(agent.generate).toHaveBeenCalledTimes(2);
+    expect(result.movements).toHaveLength(1);
+    expect(result.movements[0]).toEqual(movimientoNormalizado);
+  });
+
+  it('devuelve la lista vacía tras agotar los reintentos', async () => {
+    const agent = {
+      generate: vi.fn().mockResolvedValue({ object: { movements: [] } }),
+    };
+
+    const adapter = new MastraAgentMovementExtractorAdapter(agent as any, 3);
+    const result = await adapter.extract('# Extracto', 'Macro');
+
+    expect(agent.generate).toHaveBeenCalledTimes(3);
+    expect(result.movements).toEqual([]);
+  });
 });

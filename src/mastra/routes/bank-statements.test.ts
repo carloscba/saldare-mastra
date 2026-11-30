@@ -28,6 +28,7 @@ function makeContainer(overrides: Partial<ServiceContainer> = {}): ServiceContai
     embedDescriptions: { execute: vi.fn() } as any,
     categorizeMovements: { execute: vi.fn() } as any,
     removeTempFile: { execute: vi.fn() } as any,
+    exportMovementsToCsv: { execute: vi.fn() } as any,
     getRunStatus: { execute: vi.fn() } as any,
     getRunResult: { execute: vi.fn() } as any,
     ...overrides,
@@ -83,7 +84,7 @@ describe('createUploadBankStatementRoute', () => {
     expect(res.status).toBe(202);
     expect(res.data).toEqual({ runId: 'test-run-id' });
     expect(startAsync).toHaveBeenCalledWith({
-      inputData: { tempPath: '/tmp/x.pdf', bank: 'Macro' },
+      inputData: { tempPath: '/tmp/x.pdf', bank: 'Macro', sourceFileName: 'extracto.pdf' },
     });
   });
 });
