@@ -9,3 +9,4 @@ mastra.db
 .DS_Store
 .mastra
 docs/
+src/mastra/public/public/
