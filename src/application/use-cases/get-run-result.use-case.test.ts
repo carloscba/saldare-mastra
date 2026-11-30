@@ -14,8 +14,7 @@ describe('GetRunResultUseCase', () => {
         debito: 1250.5,
         credito: 0,
         saldo: 9875.25,
-        categoria: '',
-        descripcion_vector: [0.1, -0.2, 0.3],
+        categoria: 'Pagos a proveedores',
       },
     ];
     const query: WorkflowRunQueryPort = {

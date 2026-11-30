@@ -26,6 +26,7 @@ function makeContainer(overrides: Partial<ServiceContainer> = {}): ServiceContai
     parseStatement: { execute: vi.fn() } as any,
     extractMovements: { execute: vi.fn() } as any,
     embedDescriptions: { execute: vi.fn() } as any,
+    categorizeMovements: { execute: vi.fn() } as any,
     removeTempFile: { execute: vi.fn() } as any,
     getRunStatus: { execute: vi.fn() } as any,
     getRunResult: { execute: vi.fn() } as any,

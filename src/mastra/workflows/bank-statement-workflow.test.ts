@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createBankStatementWorkflow } from './bank-statement-workflow.js';
-import { movementsResultWithVectorsSchema } from '../../domain/model/movement.js';
+import { movementsResultSchema } from '../../domain/model/movement.js';
 import type { ServiceContainer } from '../container.js';
 
 const movimientoNormalizado = {
@@ -26,6 +26,11 @@ function makeContainer(overrides: Partial<ServiceContainer> = {}): ServiceContai
     parseStatement: { execute: vi.fn().mockResolvedValue({ markdown: '# Extracto', pageCount: 1 }) } as any,
     extractMovements: { execute: vi.fn().mockResolvedValue({ movements: [movimientoNormalizado] }) } as any,
     embedDescriptions: { execute: vi.fn().mockResolvedValue([movimientoConVector]) } as any,
+    categorizeMovements: {
+      execute: vi.fn().mockResolvedValue([
+        { ...movimientoNormalizado, categoria: 'Pagos a proveedores' },
+      ]),
+    } as any,
     removeTempFile: { execute: vi.fn().mockResolvedValue(undefined) } as any,
     getRunStatus: {} as any,
     getRunResult: {} as any,
@@ -47,9 +52,9 @@ describe('createBankStatementWorkflow', () => {
     expect(branch.conditions).toHaveLength(4);
   });
 
-  it('devuelve los movimientos enriquecidos como resultado', () => {
+  it('devuelve los movimientos categorizados sin el vector como resultado', () => {
     const workflow = createBankStatementWorkflow(makeContainer());
-    const parsed = movementsResultWithVectorsSchema.safeParse({ movements: [movimientoConVector] });
+    const parsed = movementsResultSchema.safeParse({ movements: [movimientoNormalizado] });
     expect(parsed.success).toBe(true);
     expect(workflow.outputSchema).toBeDefined();
   });
@@ -69,5 +74,12 @@ describe('createBankStatementWorkflow', () => {
     expect(container.parseStatement.execute).toHaveBeenCalledWith('file-123');
     expect(container.extractMovements.execute).toHaveBeenCalledWith('# Extracto', 'Santander');
     expect(container.embedDescriptions.execute).toHaveBeenCalledWith([movimientoNormalizado]);
+    expect(container.categorizeMovements.execute).toHaveBeenCalledWith([movimientoConVector]);
+
+    // La salida final conserva la categoría pero no expone el vector de descripción.
+    const resultMovements = (result as { result: { movements: unknown[] } }).result.movements;
+    expect(resultMovements).toEqual([
+      { ...movimientoNormalizado, categoria: 'Pagos a proveedores' },
+    ]);
   });
 });

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { bankSchema } from '../../domain/model/bank.js';
 import {
   movementSchema,
+  movementWithVectorSchema,
   movementsResultSchema,
   movementsResultWithVectorsSchema,
 } from '../../domain/model/movement.js';
@@ -146,10 +147,22 @@ export function createBankStatementWorkflow(
     },
   });
 
+  const categorizeStep = createStep({
+    id: 'categorize',
+    inputSchema: z.object({
+      movements: z.array(movementWithVectorSchema),
+    }),
+    outputSchema: movementsResultSchema,
+    execute: async ({ inputData }) => {
+      const movements = await container.categorizeMovements.execute(inputData.movements);
+      return { movements };
+    },
+  });
+
   return createWorkflow({
     id: 'bank-statement-parsing',
     inputSchema,
-    outputSchema: movementsResultWithVectorsSchema,
+    outputSchema: movementsResultSchema,
     options: workflowOptions,
   })
     .then(uploadStep)
@@ -163,5 +176,6 @@ export function createBankStatementWorkflow(
     ])
     .then(combineMovementsStep)
     .then(embedDescriptionsStep)
+    .then(categorizeStep)
     .commit();
 }

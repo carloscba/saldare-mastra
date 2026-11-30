@@ -11,6 +11,8 @@ describe('configSchema', () => {
     expect(cfg.maxBodySizeBytes).toBe(6 * 1024 * 1024);
     expect(cfg.port).toBe(4111);
     expect(cfg.tempDir).toBe('/tmp/saldare-mastra');
+    expect(cfg.categoriasPath).toBe('categorias/categorias.json');
+    expect(cfg.categorizationMinSimilarity).toBe(0.7);
   });
 
   it('permite sobreescribir el límite del PDF', () => {

@@ -7,6 +7,7 @@ import { LlamaCloudStatementUploaderAdapter } from '../infrastructure/pdf/llama-
 import { LlamaCloudPdfParserAdapter } from '../infrastructure/pdf/llama-cloud-parser.adapter.js';
 import { MastraAgentMovementExtractorAdapter } from '../infrastructure/movement-extraction/mastra-agent-extractor.adapter.js';
 import { MastraDescriptionEmbeddingAdapter } from '../infrastructure/embedding/mastra-description-embedding.adapter.js';
+import { VectorCategoryClassifierAdapter } from '../infrastructure/categorization/vector-category-classifier.adapter.js';
 import { BankAgentRegistry } from '../infrastructure/movement-extraction/bank-agent-registry.js';
 import { MastraWorkflowRunQueryAdapter } from '../infrastructure/workflow/mastra-workflow-run-query.adapter.js';
 import { SaveStatementUseCase } from '../application/use-cases/save-statement.use-case.js';
@@ -14,6 +15,7 @@ import { UploadStatementUseCase } from '../application/use-cases/upload-statemen
 import { ParseStatementUseCase } from '../application/use-cases/parse-statement.use-case.js';
 import { ExtractMovementsUseCase } from '../application/use-cases/extract-movements.use-case.js';
 import { EmbedDescriptionsUseCase } from '../application/use-cases/embed-descriptions.use-case.js';
+import { CategorizeMovementsUseCase } from '../application/use-cases/categorize-movements.use-case.js';
 import { RemoveTempFileUseCase } from '../application/use-cases/remove-temp-file.use-case.js';
 import { GetRunStatusUseCase } from '../application/use-cases/get-run-status.use-case.js';
 import { GetRunResultUseCase } from '../application/use-cases/get-run-result.use-case.js';
@@ -52,6 +54,11 @@ const descriptionEmbedding = new MastraDescriptionEmbeddingAdapter({
   url: config.embeddingUrl,
 });
 
+const movementCategorization = new VectorCategoryClassifierAdapter({
+  categoriasPath: config.categoriasPath,
+  minSimilarity: config.categorizationMinSimilarity,
+});
+
 const workflowRunQuery = new MastraWorkflowRunQueryAdapter();
 
 const container: ServiceContainer = {
@@ -60,6 +67,7 @@ const container: ServiceContainer = {
   parseStatement: new ParseStatementUseCase(pdfParser),
   extractMovements: new ExtractMovementsUseCase(movementExtractorRegistry),
   embedDescriptions: new EmbedDescriptionsUseCase(descriptionEmbedding),
+  categorizeMovements: new CategorizeMovementsUseCase(movementCategorization),
   removeTempFile: new RemoveTempFileUseCase(fileStorage),
   getRunStatus: new GetRunStatusUseCase(workflowRunQuery),
   getRunResult: new GetRunResultUseCase(workflowRunQuery),
