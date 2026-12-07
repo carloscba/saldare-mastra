@@ -42,7 +42,7 @@ const BANK_SPECIFIC_INSTRUCTIONS: Record<Bank, string> = {
     'Banco Frances. Las columnas suelen ser: FECHA, ORIGEN, CONCEPTO, DÉBITO, CRÉDITO y SALDO.',
     'Mapea las columnas a las claves: fecha, descripcion (CONCEPTO), referencia (ORIGEN), debito, credito y saldo.',
     'Los importes usan coma decimal y punto de miles (ej. 1.234,56).',
-    'Las fechas aparecen como DD/MM.',
+    'Las fechas aparecen como DD/MM y pueden corresponder al mes actual o al mes anterior.',
     'Convierte cada fecha a YYYY-MM-DD y cada importe a número (1234.56).',
   ].join(' '),
 
